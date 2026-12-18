@@ -13,18 +13,18 @@ export class Snippet {
   @Column('text')
   content: string;
 
-  @Column()
+  @Column({ length: 255 })
   title: string;
 
-  @Column('text')
-  explanation_my: string;
+  @Column({ length: 100, default: 'General' })
+  category: string;
 
   @Column('text', { array: true, default: '{}' })
   tags: string[];
 
-  @Column({ type: 'float4', array: true, nullable: true, select: false })
-  embedding: number[];
+  @Column('text')
+  explanation_my: string;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 }

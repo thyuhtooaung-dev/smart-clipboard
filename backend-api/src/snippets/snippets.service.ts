@@ -4,7 +4,7 @@ import { UpdateSnippetDto } from './dto/update-snippet.dto.js';
 
 @Injectable()
 export class SnippetsService {
-  create(createSnippetDto: CreateSnippetDto) {
+  create(_createSnippetDto: CreateSnippetDto) {
     return 'This action adds a new snippet';
   }
 
@@ -16,7 +16,7 @@ export class SnippetsService {
     return `This action returns a #${id} snippet`;
   }
 
-  update(id: number, updateSnippetDto: UpdateSnippetDto) {
+  update(id: number, _updateSnippetDto: UpdateSnippetDto) {
     return `This action updates a #${id} snippet`;
   }
 
