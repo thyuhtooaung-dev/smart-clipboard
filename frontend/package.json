@@ -8,7 +8,8 @@
     "start": "next start",
     "format": "biome format --write .",
     "lint": "biome lint .",
-    "check": "biome check . --fix"
+    "check": "biome check .",
+    "check:fix": "biome check . --write"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

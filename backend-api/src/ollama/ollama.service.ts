@@ -33,10 +33,10 @@ export class OllamaService {
 
   async analyzeSnippet(content: string): Promise<SnippetAnalysis> {
     const systemPrompt = [
-      'You are an expert software enginner assistant',
+      'You are an expert software engineer assistant.',
       'Analyze the given code snippet or CLI command and return ONLY valid JSON with these exact keys:',
       '- "title": short descriptive English title (max 80 chars)',
-      '- "category": single broad category in English (e.g., "Docker", "Git", "Android/ ADB", "NestJS", "SQL", "Linux")',
+      '- "category": single broad category in English (e.g., "Docker", "Git", "Android / ADB", "NestJS", "SQL", "Linux")',
       '- "tags": array of 2 to 5 concise lowercase English keyword tags',
       '- "explanation_my": clear, concise explanation in Burmese (Myanmar language), keeping technical terms, command names, and identifiers in English.',
     ].join('\n');
@@ -51,11 +51,12 @@ export class OllamaService {
           model: this.chatModel,
           stream: false,
           format: 'json',
+          think: false,
           keep_alive: '5m',
           options: {
             temperature: 0.2,
           },
-          message: [
+          messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content },
           ],
@@ -87,7 +88,7 @@ export class OllamaService {
     const cleanedJson = rawContent
       .replace(/^```json\s*/i, '')
       .replace(/^```\s*/i, '')
-      .replace(/^```$/i, '')
+      .replace(/```$/i, '')
       .trim();
 
     let parsedJson: unknown;
@@ -127,7 +128,7 @@ export class OllamaService {
     } catch (error) {
       this.logger.error('Failed to reach Ollama /api/embed', error);
       throw new ServiceUnavailableException(
-        'Local Ollama service is unreachble. Make sure Ollama is running.',
+        'Local Ollama service is unreachable. Make sure Ollama is running.',
       );
     }
 
