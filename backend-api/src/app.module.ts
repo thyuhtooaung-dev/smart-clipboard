@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { EnvConfig, validateEnv } from './config/env.validation.js';
+import { OllamaModule } from './ollama/ollama.module.js';
 import { SnippetsModule } from './snippets/snippets.module.js';
 
 @Module({
@@ -27,6 +28,7 @@ import { SnippetsModule } from './snippets/snippets.module.js';
       }),
     }),
     SnippetsModule,
+    OllamaModule,
   ],
   controllers: [AppController],
   providers: [AppService],
