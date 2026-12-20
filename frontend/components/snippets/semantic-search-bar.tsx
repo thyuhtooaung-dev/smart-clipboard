@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Search, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 
 interface SemanticSearchBarProps {
   value: string;
@@ -16,21 +16,21 @@ export function SemanticSearchBar({
   onClear,
 }: SemanticSearchBarProps) {
   return (
-    <div className="relative">
-      <div className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-muted-foreground">
+    <div className="relative flex items-center rounded-lg border border-border bg-card transition focus-within:border-emerald-500/60">
+      <span className="pointer-events-none pl-3 font-mono text-sm text-emerald-500">
         {isSearching ? (
-          <Loader2 className="size-4 animate-spin" />
+          <Loader2 className="size-3.5 animate-spin" />
         ) : (
-          <Search className="size-4" />
+          <span>&gt;</span>
         )}
-      </div>
+      </span>
 
       <input
         type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder='Semantic search in Burmese or English (e.g., "ဖုန်းချိတ်ထားလား စစ်တဲ့ command")'
-        className="h-11 w-full rounded-xl border border-input bg-card pl-10 pr-10 text-sm text-foreground shadow-xs outline-none transition placeholder:text-muted-foreground/75 focus:border-ring focus:ring-2 focus:ring-ring/20"
+        placeholder="search commands..."
+        className="h-10 w-full bg-transparent px-2.5 pr-9 font-mono text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
       />
 
       {value && (
@@ -38,9 +38,9 @@ export function SemanticSearchBar({
           type="button"
           onClick={onClear}
           aria-label="Clear search"
-          className="absolute inset-y-0 right-2.5 my-auto flex size-7 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          className="absolute right-2 flex size-6 items-center justify-center rounded text-muted-foreground transition hover:bg-muted hover:text-foreground"
         >
-          <X className="size-4" />
+          <X className="size-3.5" />
         </button>
       )}
     </div>

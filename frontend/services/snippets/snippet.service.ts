@@ -1,10 +1,14 @@
 import { z } from "zod";
-import { api } from "@/lib";
-import { snippetSchema, snippetSearchResultSchema } from "@/schemas";
+import { api } from "@/lib/api";
+import {
+  snippetSchema,
+  snippetSearchResultSchema,
+} from "@/schemas/snippet.schema";
 import type {
   DeleteSnippetResponse,
   Snippet,
   SnippetSearchResult,
+  UpdateSnippetPayload,
 } from "./snippet.types";
 
 export const snippetService = {
@@ -15,7 +19,7 @@ export const snippetService = {
     return z.array(snippetSchema).parse(data);
   },
 
-  async search(query: string, limit = 10): Promise<SnippetSearchResult[]> {
+  async search(query: string, limit = 15): Promise<SnippetSearchResult[]> {
     const { data } = await api.get("/snippets/search", {
       params: { q: query, limit },
     });
@@ -24,6 +28,26 @@ export const snippetService = {
 
   async create(content: string): Promise<Snippet> {
     const { data } = await api.post("/snippets", { content });
+    return snippetSchema.parse(data);
+  },
+
+  async update(id: string, payload: UpdateSnippetPayload): Promise<Snippet> {
+    const { data } = await api.patch(`/snippets/${id}`, payload);
+    return snippetSchema.parse(data);
+  },
+
+  async reanalyze(id: string): Promise<Snippet> {
+    const { data } = await api.post(`/snippets/${id}/reanalyze`);
+    return snippetSchema.parse(data);
+  },
+
+  async togglePin(id: string): Promise<Snippet> {
+    const { data } = await api.patch(`/snippets/${id}/pin`);
+    return snippetSchema.parse(data);
+  },
+
+  async recordCopy(id: string): Promise<Snippet> {
+    const { data } = await api.post(`/snippets/${id}/copy`);
     return snippetSchema.parse(data);
   },
 
