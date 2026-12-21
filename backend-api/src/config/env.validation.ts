@@ -1,16 +1,36 @@
 import { z } from 'zod';
 
-export const envSchema = z.object({
-  PORT: z.coerce.number().default(8000),
-  DB_HOST: z.string().min(1),
-  DB_PORT: z.coerce.number().default(5432),
-  DB_USER: z.string().min(1),
-  DB_PASSWORD: z.string().min(1),
-  DB_NAME: z.string().min(1),
-  OLLAMA_BASE_URL: z.url().default('http://localhost:11434'),
-  OLLAMA_CHAT_MODEL: z.string().default('qwen3.5:4b'),
-  OLLAMA_EMBED_MODEL: z.string().default('nomic-embed-text'),
-});
+export const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(['development', 'production', 'test'])
+      .default('development'),
+    PORT: z.coerce.number().default(8000),
+    DATABASE_URL: z.string().min(1).optional(),
+    DB_SSL: z
+      .enum(['true', 'false'])
+      .optional()
+      .transform((value) => value === 'true'),
+    DB_HOST: z.string().min(1).optional(),
+    DB_PORT: z.coerce.number().default(5432),
+    DB_USER: z.string().min(1).optional(),
+    DB_PASSWORD: z.string().min(1).optional(),
+    DB_NAME: z.string().min(1).optional(),
+    CORS_ORIGIN: z.string().default('http://localhost:3000'),
+    APP_API_KEY: z.string().optional(),
+    OLLAMA_BASE_URL: z.url().default('http://localhost:11434'),
+    OLLAMA_CHAT_MODEL: z.string().default('qwen3.5:4b'),
+    OLLAMA_EMBED_MODEL: z.string().default('nomic-embed-text'),
+  })
+  .refine(
+    (data) =>
+      Boolean(data.DATABASE_URL) ||
+      Boolean(data.DB_HOST && data.DB_USER && data.DB_PASSWORD && data.DB_NAME),
+    {
+      message:
+        'Provide either DATABASE_URL or all of DB_HOST, DB_USER, DB_PASSWORD, DB_NAME',
+    },
+  );
 
 export type EnvConfig = z.infer<typeof envSchema>;
 

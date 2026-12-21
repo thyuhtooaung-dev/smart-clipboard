@@ -1,10 +1,13 @@
-import { Module, OnModuleInit } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { ApiKeyGuard } from './common/guards/api-key.guard.js';
 import { EnvConfig, validateEnv } from './config/env.validation.js';
+import { InitSnippets1734740000000 } from './database/migrations/1734740000000-InitSnippets.js';
+import { HealthController } from './health/health.controller.js';
 import { OllamaModule } from './ollama/ollama.module.js';
 import { SnippetsModule } from './snippets/snippets.module.js';
 
@@ -16,33 +19,48 @@ import { SnippetsModule } from './snippets/snippets.module.js';
     }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService<EnvConfig, true>) => ({
-        type: 'postgres',
-        host: config.get('DB_HOST', { infer: true }),
-        port: config.get('DB_PORT', { infer: true }),
-        username: config.get('DB_USER', { infer: true }),
-        password: config.get('DB_PASSWORD', { infer: true }),
-        database: config.get('DB_NAME', { infer: true }),
-        autoLoadEntities: true,
-        synchronize: true,
-      }),
+      useFactory: (config: ConfigService<EnvConfig, true>) => {
+        const databaseUrl = config.get('DATABASE_URL', { infer: true });
+        const dbSsl = config.get('DB_SSL', { infer: true });
+        const useSsl = Boolean(dbSsl || databaseUrl);
+
+        if (databaseUrl) {
+          return {
+            type: 'postgres',
+            url: databaseUrl,
+            ssl: useSsl ? { rejectUnauthorized: false } : false,
+            autoLoadEntities: true,
+            migrations: [InitSnippets1734740000000],
+            migrationsRun: true,
+            synchronize: false,
+          };
+        }
+
+        return {
+          type: 'postgres',
+          host: config.get('DB_HOST', { infer: true }),
+          port: config.get('DB_PORT', { infer: true }),
+          username: config.get('DB_USER', { infer: true }),
+          password: config.get('DB_PASSWORD', { infer: true }),
+          database: config.get('DB_NAME', { infer: true }),
+          ssl: useSsl ? { rejectUnauthorized: false } : false,
+          autoLoadEntities: true,
+          migrations: [InitSnippets1734740000000],
+          migrationsRun: true,
+          synchronize: false,
+        };
+      },
     }),
     SnippetsModule,
     OllamaModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  controllers: [AppController, HealthController],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ApiKeyGuard,
+    },
+  ],
 })
-export class AppModule implements OnModuleInit {
-  constructor(private readonly dataSource: DataSource) {}
-
-  async onModuleInit() {
-    await this.dataSource.query('CREATE EXTENSION IF NOT EXISTS vector;');
-    await this.dataSource.query(
-      'ALTER TABLE snippets ADD COLUMN IF NOT EXISTS embedding vector(768);',
-    );
-    await this.dataSource.query(
-      'CREATE INDEX IF NOT EXISTS snippets_embedding_hnsw_idx ON snippets USING hnsw (embedding vector_cosine_ops);',
-    );
-  }
-}
+export class AppModule {}

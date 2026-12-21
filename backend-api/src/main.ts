@@ -8,9 +8,17 @@ import { EnvConfig } from './config/env.validation.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const config = app.get(ConfigService<EnvConfig, true>);
+  const nodeEnv = config.get('NODE_ENV', { infer: true });
+  const corsOrigin = config.get('CORS_ORIGIN', { infer: true });
+  const origins = corsOrigin
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
   app.use(helmet());
   app.enableCors({
-    origin: ['http://localhost:3000'],
+    origin: origins.length > 0 ? origins : ['http://localhost:3000'],
     credentials: true,
   });
 
@@ -22,16 +30,18 @@ async function bootstrap() {
     }),
   );
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Smart Clipboard API')
-    .setDescription('Local-first Smart Clipboard & Semantic Snippet Manager')
-    .setVersion('1.0')
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  if (nodeEnv !== 'production') {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Smart Clipboard API')
+      .setDescription('Smart Clipboard & Semantic Snippet Manager')
+      .setVersion('1.0')
+      .addApiKey({ type: 'apiKey', name: 'x-api-key', in: 'header' }, 'api-key')
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
-  const config = app.get(ConfigService<EnvConfig, true>);
   const port = config.get('PORT', { infer: true });
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
 }
 await bootstrap();
