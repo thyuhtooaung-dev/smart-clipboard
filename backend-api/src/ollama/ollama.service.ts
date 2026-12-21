@@ -18,37 +18,91 @@ interface OllamaEmbedResponse {
   embeddings?: number[][];
 }
 
+interface GeminiGenerateResponse {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{
+        text?: string;
+      }>;
+    };
+  }>;
+}
+
+interface GeminiEmbedResponse {
+  embedding?: {
+    values?: number[];
+  };
+}
+
+const SNIPPET_ANALYSIS_SYSTEM_PROMPT = [
+  'You are a senior software engineer writing concise CLI snippet docs for a Myanmar developer.',
+  'Analyze the given code snippet or CLI command and return ONLY valid JSON with these exact keys:',
+  '- "title": short descriptive English title (max 60 chars)',
+  '- "category": single broad category in English (e.g., "Docker", "Git", "Android / ADB", "NestJS", "SQL", "Linux", "PowerShell")',
+  '- "language": syntax highlighter id, one of: "bash", "powershell", "sql", "typescript", "javascript", "json", "yaml", "dockerfile", "python", "go", "rust", "css", "html"',
+  '- "tags": array of 2 to 5 concise lowercase English keyword tags',
+  '- "explanation_my": 1 to 3 short, natural sentences in Burmese (Myanmar language).',
+  'Rules for "explanation_my":',
+  '- Write in natural everyday developer Burmese (polite style ending with ပါတယ် / နိုင်ပါတယ် / ဖြစ်ပါတယ်).',
+  '- Do NOT translate word-for-word from English.',
+  '- Keep command names, flags, placeholders like {{container}}, and technical terms in English.',
+  '- Focus on WHAT it does and WHEN to use it.',
+  'Example JSON for "docker logs -f --tail 100 {{container}}":',
+  '{"title":"Follow Docker Container Logs","category":"Docker","language":"bash","tags":["docker","logs","debug"],"explanation_my":"{{container}} ရဲ့ နောက်ဆုံး log 100 ကြောင်းကို ကြည့်ပြီး အသစ်တက်လာသမျှကို real-time (-f) ဆက်စောင့်ကြည့်တဲ့ command ဖြစ်ပါတယ်။ App error ရှာတဲ့အခါ အသုံးဝင်ပါတယ်။"}',
+].join('\n');
+
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+
 @Injectable()
 export class OllamaService {
   private readonly logger = new Logger(OllamaService.name);
+  private readonly provider: 'ollama' | 'gemini';
   private readonly baseUrl: string;
   private readonly chatModel: string;
   private readonly embedModel: string;
+  private readonly geminiApiKey?: string;
+  private readonly geminiChatModel: string;
+  private readonly geminiEmbedModel: string;
 
   constructor(private readonly config: ConfigService<EnvConfig, true>) {
+    this.provider = this.config.get('AI_PROVIDER', { infer: true });
     this.baseUrl = this.config.get('OLLAMA_BASE_URL', { infer: true });
     this.chatModel = this.config.get('OLLAMA_CHAT_MODEL', { infer: true });
     this.embedModel = this.config.get('OLLAMA_EMBED_MODEL', { infer: true });
+    this.geminiApiKey = this.config.get('GEMINI_API_KEY', { infer: true });
+    this.geminiChatModel = this.config.get('GEMINI_CHAT_MODEL', {
+      infer: true,
+    });
+    this.geminiEmbedModel = this.config.get('GEMINI_EMBED_MODEL', {
+      infer: true,
+    });
   }
 
   async analyzeSnippet(content: string): Promise<SnippetAnalysis> {
-    const systemPrompt = [
-      'You are a senior software engineer writing concise CLI snippet docs for a Myanmar developer.',
-      'Analyze the given code snippet or CLI command and return ONLY valid JSON with these exact keys:',
-      '- "title": short descriptive English title (max 60 chars)',
-      '- "category": single broad category in English (e.g., "Docker", "Git", "Android / ADB", "NestJS", "SQL", "Linux", "PowerShell")',
-      '- "language": syntax highlighter id, one of: "bash", "powershell", "sql", "typescript", "javascript", "json", "yaml", "dockerfile", "python", "go", "rust", "css", "html"',
-      '- "tags": array of 2 to 5 concise lowercase English keyword tags',
-      '- "explanation_my": 1 to 3 short, natural sentences in Burmese (Myanmar language).',
-      'Rules for "explanation_my":',
-      '- Write in natural everyday developer Burmese (polite style ending with ပါတယ် / နိုင်ပါတယ် / ဖြစ်ပါတယ်).',
-      '- Do NOT translate word-for-word from English.',
-      '- Keep command names, flags, placeholders like {{container}}, and technical terms in English.',
-      '- Focus on WHAT it does and WHEN to use it.',
-      'Example JSON for "docker logs -f --tail 100 {{container}}":',
-      '{"title":"Follow Docker Container Logs","category":"Docker","language":"bash","tags":["docker","logs","debug"],"explanation_my":"{{container}} ရဲ့ နောက်ဆုံး log 100 ကြောင်းကို ကြည့်ပြီး အသစ်တက်လာသမျှကို real-time (-f) ဆက်စောင့်ကြည့်တဲ့ command ဖြစ်ပါတယ်။ App error ရှာတဲ့အခါ အသုံးဝင်ပါတယ်။"}',
-    ].join('\n');
+    const rawContent =
+      this.provider === 'gemini'
+        ? await this.chatWithGemini(content)
+        : await this.chatWithOllama(content);
 
+    return this.parseAndValidateAnalysis(rawContent);
+  }
+
+  async generateEmbedding(text: string): Promise<number[]> {
+    const vector =
+      this.provider === 'gemini'
+        ? await this.embedWithGemini(text)
+        : await this.embedWithOllama(text);
+
+    if (!Array.isArray(vector) || vector.length !== 768) {
+      throw new InternalServerErrorException(
+        `Expected 768-dim embedding, got ${vector?.length ?? 0}`,
+      );
+    }
+
+    return vector;
+  }
+
+  private async chatWithOllama(content: string): Promise<string> {
     let response: Response;
     try {
       response = await fetch(`${this.baseUrl}/api/chat`, {
@@ -65,7 +119,7 @@ export class OllamaService {
             temperature: 0.2,
           },
           messages: [
-            { role: 'system', content: systemPrompt },
+            { role: 'system', content: SNIPPET_ANALYSIS_SYSTEM_PROMPT },
             { role: 'user', content },
           ],
         }),
@@ -92,35 +146,59 @@ export class OllamaService {
         'Ollama returned an empty response',
       );
     }
-
-    const cleanedJson = rawContent
-      .replace(/^```json\s*/i, '')
-      .replace(/^```\s*/i, '')
-      .replace(/```$/i, '')
-      .trim();
-
-    let parsedJson: unknown;
-
-    try {
-      parsedJson = JSON.parse(cleanedJson);
-    } catch {
-      this.logger.error(`Invalid JSON from Ollama: ${rawContent}`);
-      throw new InternalServerErrorException(
-        'Ollama returned invalid JSON format',
-      );
-    }
-
-    const validated = snippetAnalysisSchema.safeParse(parsedJson);
-    if (!validated.success) {
-      this.logger.error(`Zod validation failed: ${validated.error.message}`);
-      throw new InternalServerErrorException(
-        'Ollama JSON did not match expected schema',
-      );
-    }
-    return validated.data;
+    return rawContent;
   }
 
-  async generateEmbedding(text: string): Promise<number[]> {
+  private async chatWithGemini(content: string): Promise<string> {
+    const url = `${GEMINI_API_BASE}/models/${this.geminiChatModel}:generateContent?key=${this.geminiApiKey}`;
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(60_000),
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: SNIPPET_ANALYSIS_SYSTEM_PROMPT }],
+          },
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: content }],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+    } catch (error) {
+      this.logger.error('Failed to reach Gemini generateContent API', error);
+      throw new ServiceUnavailableException(
+        'Gemini API is unreachable. Check network or API configuration.',
+      );
+    }
+
+    if (!response.ok) {
+      const text = await response.text();
+      this.logger.error(`Gemini chat error (${response.status}): ${text}`);
+      throw new InternalServerErrorException(
+        'Gemini failed to analyze snippet',
+      );
+    }
+
+    const data = (await response.json()) as GeminiGenerateResponse;
+    const rawContent = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (!rawContent) {
+      throw new InternalServerErrorException(
+        'Gemini returned an empty response',
+      );
+    }
+    return rawContent;
+  }
+
+  private async embedWithOllama(text: string): Promise<number[] | undefined> {
     let response: Response;
     try {
       response = await fetch(`${this.baseUrl}/api/embed`, {
@@ -149,14 +227,68 @@ export class OllamaService {
     }
 
     const data = (await response.json()) as OllamaEmbedResponse;
-    const vector = data.embeddings?.[0];
+    return data.embeddings?.[0];
+  }
 
-    if (!Array.isArray(vector) || vector.length !== 768) {
-      throw new InternalServerErrorException(
-        `Expected 768-dim embedding, got ${vector?.length ?? 0}`,
+  private async embedWithGemini(text: string): Promise<number[] | undefined> {
+    const url = `${GEMINI_API_BASE}/models/${this.geminiEmbedModel}:embedContent?key=${this.geminiApiKey}`;
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(30_000),
+        body: JSON.stringify({
+          content: {
+            parts: [{ text }],
+          },
+          outputDimensionality: 768,
+        }),
+      });
+    } catch (error) {
+      this.logger.error('Failed to reach Gemini embedContent API', error);
+      throw new ServiceUnavailableException(
+        'Gemini API is unreachable. Check network or API configuration.',
       );
     }
 
-    return vector;
+    if (!response.ok) {
+      const errText = await response.text();
+      this.logger.error(`Gemini embed error (${response.status}): ${errText}`);
+      throw new InternalServerErrorException(
+        'Gemini failed to generate embedding',
+      );
+    }
+
+    const data = (await response.json()) as GeminiEmbedResponse;
+    return data.embedding?.values;
+  }
+
+  private parseAndValidateAnalysis(rawContent: string): SnippetAnalysis {
+    const cleanedJson = rawContent
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/```$/i, '')
+      .trim();
+
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(cleanedJson);
+    } catch {
+      this.logger.error(`Invalid JSON from ${this.provider}: ${rawContent}`);
+      throw new InternalServerErrorException(
+        `${this.provider} returned invalid JSON format`,
+      );
+    }
+
+    const validated = snippetAnalysisSchema.safeParse(parsedJson);
+    if (!validated.success) {
+      this.logger.error(`Zod validation failed: ${validated.error.message}`);
+      throw new InternalServerErrorException(
+        `${this.provider} JSON did not match expected schema`,
+      );
+    }
+
+    return validated.data;
   }
 }

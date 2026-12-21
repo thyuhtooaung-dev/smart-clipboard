@@ -18,9 +18,13 @@ export const envSchema = z
     DB_NAME: z.string().min(1).optional(),
     CORS_ORIGIN: z.string().default('http://localhost:3000'),
     APP_API_KEY: z.string().optional(),
+    AI_PROVIDER: z.enum(['ollama', 'gemini']).default('ollama'),
     OLLAMA_BASE_URL: z.url().default('http://localhost:11434'),
     OLLAMA_CHAT_MODEL: z.string().default('qwen3.5:4b'),
     OLLAMA_EMBED_MODEL: z.string().default('nomic-embed-text'),
+    GEMINI_API_KEY: z.string().optional(),
+    GEMINI_CHAT_MODEL: z.string().default('gemini-2.5-flash'),
+    GEMINI_EMBED_MODEL: z.string().default('gemini-embedding-001'),
   })
   .refine(
     (data) =>
@@ -29,6 +33,12 @@ export const envSchema = z
     {
       message:
         'Provide either DATABASE_URL or all of DB_HOST, DB_USER, DB_PASSWORD, DB_NAME',
+    },
+  )
+  .refine(
+    (data) => data.AI_PROVIDER !== 'gemini' || Boolean(data.GEMINI_API_KEY),
+    {
+      message: 'GEMINI_API_KEY is required when AI_PROVIDER=gemini',
     },
   );
 
