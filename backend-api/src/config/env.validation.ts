@@ -23,7 +23,7 @@ export const envSchema = z
     OLLAMA_CHAT_MODEL: z.string().default('qwen3.5:4b'),
     OLLAMA_EMBED_MODEL: z.string().default('nomic-embed-text'),
     GEMINI_API_KEY: z.string().optional(),
-    GEMINI_CHAT_MODEL: z.string().default('gemini-2.5-flash'),
+    GEMINI_CHAT_MODEL: z.string().default('gemini-3.5-flash-lite'),
     GEMINI_EMBED_MODEL: z.string().default('gemini-embedding-001'),
   })
   .refine(
