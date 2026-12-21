@@ -33,12 +33,20 @@ export class OllamaService {
 
   async analyzeSnippet(content: string): Promise<SnippetAnalysis> {
     const systemPrompt = [
-      'You are an expert software engineer assistant.',
+      'You are a senior software engineer writing concise CLI snippet docs for a Myanmar developer.',
       'Analyze the given code snippet or CLI command and return ONLY valid JSON with these exact keys:',
-      '- "title": short descriptive English title (max 80 chars)',
-      '- "category": single broad category in English (e.g., "Docker", "Git", "Android / ADB", "NestJS", "SQL", "Linux")',
+      '- "title": short descriptive English title (max 60 chars)',
+      '- "category": single broad category in English (e.g., "Docker", "Git", "Android / ADB", "NestJS", "SQL", "Linux", "PowerShell")',
+      '- "language": syntax highlighter id, one of: "bash", "powershell", "sql", "typescript", "javascript", "json", "yaml", "dockerfile", "python", "go", "rust", "css", "html"',
       '- "tags": array of 2 to 5 concise lowercase English keyword tags',
-      '- "explanation_my": clear, concise explanation in Burmese (Myanmar language), keeping technical terms, command names, and identifiers in English.',
+      '- "explanation_my": 1 to 3 short, natural sentences in Burmese (Myanmar language).',
+      'Rules for "explanation_my":',
+      '- Write in natural everyday developer Burmese (polite style ending with ပါတယ် / နိုင်ပါတယ် / ဖြစ်ပါတယ်).',
+      '- Do NOT translate word-for-word from English.',
+      '- Keep command names, flags, placeholders like {{container}}, and technical terms in English.',
+      '- Focus on WHAT it does and WHEN to use it.',
+      'Example JSON for "docker logs -f --tail 100 {{container}}":',
+      '{"title":"Follow Docker Container Logs","category":"Docker","language":"bash","tags":["docker","logs","debug"],"explanation_my":"{{container}} ရဲ့ နောက်ဆုံး log 100 ကြောင်းကို ကြည့်ပြီး အသစ်တက်လာသမျှကို real-time (-f) ဆက်စောင့်ကြည့်တဲ့ command ဖြစ်ပါတယ်။ App error ရှာတဲ့အခါ အသုံးဝင်ပါတယ်။"}',
     ].join('\n');
 
     let response: Response;

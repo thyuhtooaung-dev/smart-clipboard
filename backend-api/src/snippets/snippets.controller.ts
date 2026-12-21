@@ -5,12 +5,14 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CreateSnippetDto } from './dto/create-snippet.dto.js';
 import { SearchSnippetDto } from './dto/search-snippet.dto.js';
+import { UpdateSnippetDto } from './dto/update-snippet.dto.js';
 import { SnippetsService } from './snippets.service.js';
 
 @ApiTags('snippets')
@@ -32,7 +34,9 @@ export class SnippetsController {
   }
 
   @Get('search')
-  @ApiOperation({ summary: 'Semantic search snippets in Burmese or English' })
+  @ApiOperation({
+    summary: 'Hybrid search (keyword + semantic) in Burmese or English',
+  })
   search(@Query() query: SearchSnippetDto) {
     return this.snippetsService.search(query.q, query.limit);
   }
@@ -41,6 +45,33 @@ export class SnippetsController {
   @ApiOperation({ summary: 'Get a single snippet by UUID' })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.snippetsService.findOne(id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Update snippet metadata/content and re-embed' })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() updateSnippetDto: UpdateSnippetDto,
+  ) {
+    return this.snippetsService.update(id, updateSnippetDto);
+  }
+
+  @Post(':id/reanalyze')
+  @ApiOperation({ summary: 'Re-run Ollama analysis and embedding on snippet' })
+  reanalyze(@Param('id', ParseUUIDPipe) id: string) {
+    return this.snippetsService.reanalyze(id);
+  }
+
+  @Patch(':id/pin')
+  @ApiOperation({ summary: 'Toggle pin status for a snippet' })
+  togglePin(@Param('id', ParseUUIDPipe) id: string) {
+    return this.snippetsService.togglePin(id);
+  }
+
+  @Post(':id/copy')
+  @ApiOperation({ summary: 'Increment copy count and update last_used_at' })
+  recordCopy(@Param('id', ParseUUIDPipe) id: string) {
+    return this.snippetsService.recordCopy(id);
   }
 
   @Delete(':id')
