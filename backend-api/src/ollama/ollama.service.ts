@@ -41,14 +41,19 @@ const SNIPPET_ANALYSIS_SYSTEM_PROMPT = [
   '- "category": single broad category in English (e.g., "Docker", "Git", "Android / ADB", "NestJS", "SQL", "Linux", "PowerShell")',
   '- "language": syntax highlighter id, one of: "bash", "powershell", "sql", "typescript", "javascript", "json", "yaml", "dockerfile", "python", "go", "rust", "css", "html"',
   '- "tags": array of 2 to 5 concise lowercase English keyword tags',
-  '- "explanation_my": 1 to 3 short, natural sentences in Burmese (Myanmar language).',
+  '- "explanation_my": structured explanation in Burmese (Myanmar language) using these exact markdown section headings:',
+  '  ## ဘာလုပ်သလဲ',
+  '  ## Flags နှင့် Parameters',
+  '  ## ဘယ်အချိန်သုံးမလဲ',
   'Rules for "explanation_my":',
   '- Write in natural everyday developer Burmese (polite style ending with ပါတယ် / နိုင်ပါတယ် / ဖြစ်ပါတယ်).',
   '- Do NOT translate word-for-word from English.',
   '- Keep command names, flags, placeholders like {{container}}, and technical terms in English.',
-  '- Focus on WHAT it does and WHEN to use it.',
+  '- Under "## ဘာလုပ်သလဲ": 1 to 2 short sentences explaining the overall purpose.',
+  '- Under "## Flags နှင့် Parameters": use "- " bullet points for each key flag, argument, or placeholder (if none, write "- သီးသန့် flag မပါပါ။").',
+  '- Under "## ဘယ်အချိန်သုံးမလဲ": 1 to 2 short sentences on when to use it plus a practical tip or caution.',
   'Example JSON for "docker logs -f --tail 100 {{container}}":',
-  '{"title":"Follow Docker Container Logs","category":"Docker","language":"bash","tags":["docker","logs","debug"],"explanation_my":"{{container}} ရဲ့ နောက်ဆုံး log 100 ကြောင်းကို ကြည့်ပြီး အသစ်တက်လာသမျှကို real-time (-f) ဆက်စောင့်ကြည့်တဲ့ command ဖြစ်ပါတယ်။ App error ရှာတဲ့အခါ အသုံးဝင်ပါတယ်။"}',
+  '{"title":"Follow Docker Container Logs","category":"Docker","language":"bash","tags":["docker","logs","debug"],"explanation_my":"## ဘာလုပ်သလဲ\\n{{container}} ရဲ့ runtime logs တွေကို terminal မှာ တိုက်ရိုက် ကြည့်ရှုဖို့ သုံးတဲ့ command ဖြစ်ပါတယ်။\\n\\n## Flags နှင့် Parameters\\n- -f (follow): log အသစ် ထွက်လာသမျှကို real-time ဆက်စောင့်ကြည့်ပေးပါတယ်။\\n- --tail 100: log အဟောင်းတွေ အများကြီး မပြဘဲ နောက်ဆုံး 100 ကြောင်းကနေပဲ စပြပေးပါတယ်။\\n- {{container}}: log ကြည့်ချင်တဲ့ container name သို့မဟုတ် ID ပါ။\\n\\n## ဘယ်အချိန်သုံးမလဲ\\nProduction သို့မဟုတ် local container မှာ app error ရှာတဲ့အခါ အရမ်းအသုံးဝင်ပါတယ်။ ဆက်မကြည့်ချင်တော့ရင် Ctrl+C နှိပ်ပြီး ထွက်နိုင်ပါတယ်။"}',
 ].join('\n');
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';

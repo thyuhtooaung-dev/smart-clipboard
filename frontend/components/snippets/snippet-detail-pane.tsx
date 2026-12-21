@@ -52,6 +52,47 @@ function formatDate(dateString: string): string {
   }).format(date);
 }
 
+function FormattedExplanation({ text }: { text: string }) {
+  const lines = text.split("\n");
+
+  return (
+    <div className="space-y-1.5 rounded-lg border border-border/80 bg-card/60 px-4 py-3.5 text-[13.5px] leading-7 text-foreground/90">
+      {lines.map((rawLine, index) => {
+        const line = rawLine.trim();
+        const key = `${index}-${line.slice(0, 16)}`;
+
+        if (!line) {
+          return <div key={key} className="h-1" />;
+        }
+
+        if (line.startsWith("## ") || line.startsWith("### ")) {
+          const heading = line.replace(/^#{2,3}\s+/, "");
+          return (
+            <h3
+              key={key}
+              className="pt-1 text-xs font-semibold tracking-wide text-primary first:pt-0"
+            >
+              {heading}
+            </h3>
+          );
+        }
+
+        if (line.startsWith("- ") || line.startsWith("• ")) {
+          const itemText = line.slice(2).trim();
+          return (
+            <div key={key} className="flex items-start gap-2 pl-1">
+              <span className="mt-2.5 size-1 shrink-0 rounded-full bg-primary/70" />
+              <p className="min-w-0 flex-1">{itemText}</p>
+            </div>
+          );
+        }
+
+        return <p key={key}>{line}</p>;
+      })}
+    </div>
+  );
+}
+
 export function SnippetDetailPane({
   snippet,
   isReanalyzing,
@@ -258,9 +299,7 @@ export function SnippetDetailPane({
           <h2 className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
             explanation
           </h2>
-          <p className="rounded-lg border border-border/80 bg-card/60 px-4 py-3.5 text-[14px] leading-8 text-foreground/90">
-            {snippet.explanation_my}
-          </p>
+          <FormattedExplanation text={snippet.explanation_my} />
         </section>
 
         {snippet.tags.length > 0 && (

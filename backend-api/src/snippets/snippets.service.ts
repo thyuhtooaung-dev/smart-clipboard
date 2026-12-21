@@ -34,6 +34,15 @@ export class SnippetsService {
     private readonly ollamaService: OllamaService,
   ) {}
 
+  private extractFirstRow<T>(result: unknown): T | undefined {
+    if (!Array.isArray(result)) return undefined;
+    const first = result[0];
+    if (Array.isArray(first)) {
+      return first[0] as T | undefined;
+    }
+    return first as T | undefined;
+  }
+
   private buildEmbeddingText(params: {
     title: string;
     category: string;
@@ -69,7 +78,7 @@ export class SnippetsService {
     const vector = await this.ollamaService.generateEmbedding(embeddingText);
     const vectorLiteral = `[${vector.join(',')}]`;
 
-    const rows = (await this.dataSource.query(
+    const result = await this.dataSource.query(
       `
       INSERT INTO snippets (content, title, category, language, tags, explanation_my, embedding)
       VALUES ($1, $2, $3, $4, $5, $6, $7::vector)
@@ -84,9 +93,13 @@ export class SnippetsService {
         analysis.explanation_my,
         vectorLiteral,
       ],
-    )) as Snippet[];
+    );
 
-    return rows[0];
+    const created = this.extractFirstRow<Snippet>(result);
+    if (!created) {
+      throw new NotFoundException('Failed to create snippet');
+    }
+    return created;
   }
 
   async findAll(category?: string): Promise<Snippet[]> {
@@ -148,6 +161,7 @@ export class SnippetsService {
           ELSE 'semantic'
         END AS "matchType"
       FROM scored
+      WHERE keyword_hit OR semantic_score >= 0.48
       ORDER BY similarity DESC, "isPinned" DESC, "copyCount" DESC
       LIMIT $3
       `,
@@ -181,7 +195,7 @@ export class SnippetsService {
     const vector = await this.ollamaService.generateEmbedding(embeddingText);
     const vectorLiteral = `[${vector.join(',')}]`;
 
-    const rows = (await this.dataSource.query(
+    const result = await this.dataSource.query(
       `
       UPDATE snippets
       SET
@@ -205,9 +219,13 @@ export class SnippetsService {
         vectorLiteral,
         id,
       ],
-    )) as Snippet[];
+    );
 
-    return rows[0];
+    const updated = this.extractFirstRow<Snippet>(result);
+    if (!updated) {
+      throw new NotFoundException(`Snippet with id "${id}" not found`);
+    }
+    return updated;
   }
 
   async reanalyze(id: string): Promise<Snippet> {
@@ -227,7 +245,7 @@ export class SnippetsService {
     const vector = await this.ollamaService.generateEmbedding(embeddingText);
     const vectorLiteral = `[${vector.join(',')}]`;
 
-    const rows = (await this.dataSource.query(
+    const result = await this.dataSource.query(
       `
       UPDATE snippets
       SET
@@ -249,13 +267,17 @@ export class SnippetsService {
         vectorLiteral,
         id,
       ],
-    )) as Snippet[];
+    );
 
-    return rows[0];
+    const updated = this.extractFirstRow<Snippet>(result);
+    if (!updated) {
+      throw new NotFoundException(`Snippet with id "${id}" not found`);
+    }
+    return updated;
   }
 
   async togglePin(id: string): Promise<Snippet> {
-    const rows = (await this.dataSource.query(
+    const result = await this.dataSource.query(
       `
       UPDATE snippets
       SET is_pinned = NOT is_pinned
@@ -263,16 +285,17 @@ export class SnippetsService {
       RETURNING ${SNIPPET_RETURNING}
       `,
       [id],
-    )) as Snippet[];
+    );
 
-    if (!rows[0]) {
+    const updated = this.extractFirstRow<Snippet>(result);
+    if (!updated) {
       throw new NotFoundException(`Snippet with id "${id}" not found`);
     }
-    return rows[0];
+    return updated;
   }
 
   async recordCopy(id: string): Promise<Snippet> {
-    const rows = (await this.dataSource.query(
+    const result = await this.dataSource.query(
       `
       UPDATE snippets
       SET copy_count = copy_count + 1, last_used_at = now()
@@ -280,12 +303,13 @@ export class SnippetsService {
       RETURNING ${SNIPPET_RETURNING}
       `,
       [id],
-    )) as Snippet[];
+    );
 
-    if (!rows[0]) {
+    const updated = this.extractFirstRow<Snippet>(result);
+    if (!updated) {
       throw new NotFoundException(`Snippet with id "${id}" not found`);
     }
-    return rows[0];
+    return updated;
   }
 
   async remove(id: string): Promise<{ deleted: true; id: string }> {
