@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock, Hash, Layers, Loader2, Pin, Terminal, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import useSWR from "swr";
@@ -13,7 +14,10 @@ import { SnippetDetailPane } from "@/components/snippets/snippet-detail-pane";
 import { SnippetListRow } from "@/components/snippets/snippet-list-row";
 import { SnippetModal } from "@/components/snippets/snippet-modal";
 import { useDebounce } from "@/hooks/use-debounce";
+import { getAuthToken } from "@/lib/auth-storage";
 import { cn } from "@/lib/utils";
+import type { AuthUser } from "@/schemas/auth.schema";
+import { authService } from "@/services/auth/auth.service";
 import { snippetService } from "@/services/snippets/snippet.service";
 import type {
   Snippet,
@@ -30,6 +34,9 @@ type SidebarFilter =
   | { type: "tag"; value: string };
 
 export default function HomePage() {
+  const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<SidebarFilter>({ type: "all" });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -41,6 +48,31 @@ export default function HomePage() {
   const [pendingDelete, setPendingDelete] = useState<Snippet | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    authService
+      .me()
+      .then((user) => {
+        setCurrentUser(user);
+        setIsCheckingAuth(false);
+      })
+      .catch(() => {
+        authService.logout();
+        router.replace("/login");
+      });
+  }, [router]);
+
+  const handleLogout = useCallback(() => {
+    authService.logout();
+    setCurrentUser(null);
+    router.replace("/login");
+  }, [router]);
+
   const searchInputRef = useRef<HTMLInputElement>(null);
   const debouncedQuery = useDebounce(searchQuery.trim(), 350);
   const isSearchMode = debouncedQuery.length > 0;
@@ -50,7 +82,9 @@ export default function HomePage() {
     isLoading: isLoadingAll,
     error: allError,
     mutate: mutateAll,
-  } = useSWR(["snippets"], () => snippetService.findAll());
+  } = useSWR(currentUser ? ["snippets", currentUser.id] : null, () =>
+    snippetService.findAll(),
+  );
 
   const {
     data: searchResults = [],
@@ -59,7 +93,9 @@ export default function HomePage() {
     error: searchError,
     mutate: mutateSearch,
   } = useSWR(
-    isSearchMode ? ["snippets-search", debouncedQuery] : null,
+    currentUser && isSearchMode
+      ? ["snippets-search", currentUser.id, debouncedQuery]
+      : null,
     () => snippetService.search(debouncedQuery, 20),
     { keepPreviousData: true },
   );
@@ -319,12 +355,22 @@ export default function HomePage() {
             ? filter.value
             : `#${filter.value}`;
 
+  if (isCheckingAuth || !currentUser) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background">
+        <Loading label="authenticating..." />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       <HeaderBar
         totalCount={allSnippets.length}
+        userName={currentUser.name}
         onOpenCommandPalette={() => setIsCommandOpen(true)}
         onOpenNewSnippet={openNewModal}
+        onLogout={handleLogout}
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">

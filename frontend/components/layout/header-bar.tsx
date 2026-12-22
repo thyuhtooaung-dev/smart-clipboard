@@ -1,20 +1,24 @@
 "use client";
 
-import { Moon, Plus, Search, Sun, Terminal } from "lucide-react";
+import { LogOut, Moon, Plus, Search, Sun, Terminal } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 interface HeaderBarProps {
   totalCount: number;
+  userName?: string;
   onOpenCommandPalette: () => void;
   onOpenNewSnippet: () => void;
+  onLogout?: () => void;
 }
 
 export function HeaderBar({
   totalCount,
+  userName,
   onOpenCommandPalette,
   onOpenNewSnippet,
+  onLogout,
 }: HeaderBarProps) {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -76,6 +80,24 @@ export function HeaderBar({
             <Moon className="size-3.5" />
           )}
         </Button>
+
+        {userName && onLogout && (
+          <div className="ml-1 flex items-center gap-1 border-l border-border pl-2">
+            <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
+              {userName}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Sign out"
+              onClick={onLogout}
+              className="h-7 w-7 rounded-md text-muted-foreground hover:text-destructive"
+            >
+              <LogOut className="size-3.5" />
+            </Button>
+          </div>
+        )}
       </div>
     </header>
   );

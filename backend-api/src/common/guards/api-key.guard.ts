@@ -20,7 +20,11 @@ export class ApiKeyGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<Request>();
-    if (request.path === '/health' || request.path === '/') {
+    if (
+      request.path === '/health' ||
+      request.path === '/' ||
+      request.path.startsWith('/auth')
+    ) {
       return true;
     }
 

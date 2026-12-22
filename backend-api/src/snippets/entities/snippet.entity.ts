@@ -10,6 +10,9 @@ export class Snippet {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @Column({ name: 'user_id', type: 'uuid', nullable: true })
+  userId: string | null;
+
   @Column('text')
   content: string;
 

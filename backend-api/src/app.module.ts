@@ -4,9 +4,11 @@ import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AuthModule } from './auth/auth.module.js';
 import { ApiKeyGuard } from './common/guards/api-key.guard.js';
 import { EnvConfig, validateEnv } from './config/env.validation.js';
 import { InitSnippets1734740000000 } from './database/migrations/1734740000000-InitSnippets.js';
+import { AddUsersAndSnippetOwner1734750000000 } from './database/migrations/1734750000000-AddUsersAndSnippetOwner.js';
 import { HealthController } from './health/health.controller.js';
 import { OllamaModule } from './ollama/ollama.module.js';
 import { SnippetsModule } from './snippets/snippets.module.js';
@@ -30,7 +32,10 @@ import { SnippetsModule } from './snippets/snippets.module.js';
             url: databaseUrl,
             ssl: useSsl ? { rejectUnauthorized: false } : false,
             autoLoadEntities: true,
-            migrations: [InitSnippets1734740000000],
+            migrations: [
+              InitSnippets1734740000000,
+              AddUsersAndSnippetOwner1734750000000,
+            ],
             migrationsRun: true,
             synchronize: false,
           };
@@ -45,12 +50,16 @@ import { SnippetsModule } from './snippets/snippets.module.js';
           database: config.get('DB_NAME', { infer: true }),
           ssl: useSsl ? { rejectUnauthorized: false } : false,
           autoLoadEntities: true,
-          migrations: [InitSnippets1734740000000],
+          migrations: [
+            InitSnippets1734740000000,
+            AddUsersAndSnippetOwner1734750000000,
+          ],
           migrationsRun: true,
           synchronize: false,
         };
       },
     }),
+    AuthModule,
     SnippetsModule,
     OllamaModule,
   ],

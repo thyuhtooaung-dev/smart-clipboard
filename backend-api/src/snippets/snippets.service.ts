@@ -61,7 +61,7 @@ export class SnippetsService {
     ].join('\n');
   }
 
-  async create(dto: CreateSnippetDto): Promise<Snippet> {
+  async create(userId: string, dto: CreateSnippetDto): Promise<Snippet> {
     const content = dto.content.trim();
     const analysis = await this.ollamaService.analyzeSnippet(content);
     const language = analysis.language.trim().toLowerCase() || 'bash';
@@ -80,11 +80,12 @@ export class SnippetsService {
 
     const result = await this.dataSource.query(
       `
-      INSERT INTO snippets (content, title, category, language, tags, explanation_my, embedding)
-      VALUES ($1, $2, $3, $4, $5, $6, $7::vector)
+      INSERT INTO snippets (user_id, content, title, category, language, tags, explanation_my, embedding)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8::vector)
       RETURNING ${SNIPPET_RETURNING}
       `,
       [
+        userId,
         content,
         analysis.title,
         analysis.category,
@@ -102,20 +103,25 @@ export class SnippetsService {
     return created;
   }
 
-  async findAll(category?: string): Promise<Snippet[]> {
+  async findAll(userId: string, category?: string): Promise<Snippet[]> {
     if (category?.trim()) {
       return this.snippetRepo.find({
-        where: { category: category.trim() },
+        where: { userId, category: category.trim() },
         order: { isPinned: 'DESC', copyCount: 'DESC', createdAt: 'DESC' },
       });
     }
 
     return this.snippetRepo.find({
+      where: { userId },
       order: { isPinned: 'DESC', copyCount: 'DESC', createdAt: 'DESC' },
     });
   }
 
-  async search(query: string, limit = 15): Promise<SnippetSearchResult[]> {
+  async search(
+    userId: string,
+    query: string,
+    limit = 15,
+  ): Promise<SnippetSearchResult[]> {
     const trimmed = query.trim();
     const vector = await this.ollamaService.generateEmbedding(trimmed);
     const vectorLiteral = `[${vector.join(',')}]`;
@@ -137,7 +143,7 @@ export class SnippetsService {
             )
           ) AS keyword_hit
         FROM snippets
-        WHERE embedding IS NOT NULL
+        WHERE user_id = $4 AND embedding IS NOT NULL
       )
       SELECT
         id,
@@ -165,22 +171,26 @@ export class SnippetsService {
       ORDER BY similarity DESC, "isPinned" DESC, "copyCount" DESC
       LIMIT $3
       `,
-      [vectorLiteral, likePattern, limit],
+      [vectorLiteral, likePattern, limit, userId],
     )) as SnippetSearchResult[];
 
     return rows;
   }
 
-  async findOne(id: string): Promise<Snippet> {
-    const snippet = await this.snippetRepo.findOne({ where: { id } });
+  async findOne(userId: string, id: string): Promise<Snippet> {
+    const snippet = await this.snippetRepo.findOne({ where: { id, userId } });
     if (!snippet) {
       throw new NotFoundException(`Snippet with id "${id}" not found`);
     }
     return snippet;
   }
 
-  async update(id: string, dto: UpdateSnippetDto): Promise<Snippet> {
-    const existing = await this.findOne(id);
+  async update(
+    userId: string,
+    id: string,
+    dto: UpdateSnippetDto,
+  ): Promise<Snippet> {
+    const existing = await this.findOne(userId, id);
 
     const next = {
       content: dto.content?.trim() ?? existing.content,
@@ -206,7 +216,7 @@ export class SnippetsService {
         tags = $5,
         explanation_my = $6,
         embedding = $7::vector
-      WHERE id = $8
+      WHERE id = $8 AND user_id = $9
       RETURNING ${SNIPPET_RETURNING}
       `,
       [
@@ -218,6 +228,7 @@ export class SnippetsService {
         next.explanation_my,
         vectorLiteral,
         id,
+        userId,
       ],
     );
 
@@ -228,8 +239,8 @@ export class SnippetsService {
     return updated;
   }
 
-  async reanalyze(id: string): Promise<Snippet> {
-    const existing = await this.findOne(id);
+  async reanalyze(userId: string, id: string): Promise<Snippet> {
+    const existing = await this.findOne(userId, id);
     const analysis = await this.ollamaService.analyzeSnippet(existing.content);
     const language = analysis.language.trim().toLowerCase() || 'bash';
 
@@ -255,7 +266,7 @@ export class SnippetsService {
         tags = $4,
         explanation_my = $5,
         embedding = $6::vector
-      WHERE id = $7
+      WHERE id = $7 AND user_id = $8
       RETURNING ${SNIPPET_RETURNING}
       `,
       [
@@ -266,6 +277,7 @@ export class SnippetsService {
         analysis.explanation_my,
         vectorLiteral,
         id,
+        userId,
       ],
     );
 
@@ -276,15 +288,15 @@ export class SnippetsService {
     return updated;
   }
 
-  async togglePin(id: string): Promise<Snippet> {
+  async togglePin(userId: string, id: string): Promise<Snippet> {
     const result = await this.dataSource.query(
       `
       UPDATE snippets
       SET is_pinned = NOT is_pinned
-      WHERE id = $1
+      WHERE id = $1 AND user_id = $2
       RETURNING ${SNIPPET_RETURNING}
       `,
-      [id],
+      [id, userId],
     );
 
     const updated = this.extractFirstRow<Snippet>(result);
@@ -294,15 +306,15 @@ export class SnippetsService {
     return updated;
   }
 
-  async recordCopy(id: string): Promise<Snippet> {
+  async recordCopy(userId: string, id: string): Promise<Snippet> {
     const result = await this.dataSource.query(
       `
       UPDATE snippets
       SET copy_count = copy_count + 1, last_used_at = now()
-      WHERE id = $1
+      WHERE id = $1 AND user_id = $2
       RETURNING ${SNIPPET_RETURNING}
       `,
-      [id],
+      [id, userId],
     );
 
     const updated = this.extractFirstRow<Snippet>(result);
@@ -312,8 +324,11 @@ export class SnippetsService {
     return updated;
   }
 
-  async remove(id: string): Promise<{ deleted: true; id: string }> {
-    const result = await this.snippetRepo.delete(id);
+  async remove(
+    userId: string,
+    id: string,
+  ): Promise<{ deleted: true; id: string }> {
+    const result = await this.snippetRepo.delete({ id, userId });
     if (!result.affected) {
       throw new NotFoundException(`Snippet with id "${id}" not found`);
     }
