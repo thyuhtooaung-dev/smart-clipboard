@@ -7,17 +7,18 @@ import {
 import { promisify } from 'node:util';
 import {
   ConflictException,
+  Inject,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { eq } from 'drizzle-orm';
 import { EnvConfig } from '../config/env.validation.js';
+import { DRIZZLE, type DrizzleDB } from '../database/database.module.js';
+import { users } from '../database/models/index.js';
 import { AuthResponse, AuthUser, SafeUser } from './auth.types.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
-import { User } from './entities/user.entity.js';
 
 const scrypt = promisify(scryptCallback);
 
@@ -32,8 +33,7 @@ export class AuthService {
   private readonly jwtExpiresInSeconds: number;
 
   constructor(
-    @InjectRepository(User)
-    private readonly userRepo: Repository<User>,
+    @Inject(DRIZZLE) private readonly db: DrizzleDB,
     private readonly config: ConfigService<EnvConfig, true>,
   ) {
     this.jwtSecret = this.config.get('JWT_SECRET', { infer: true });
@@ -46,25 +46,26 @@ export class AuthService {
     const email = dto.email.trim().toLowerCase();
     const name = dto.name.trim();
 
-    const existing = await this.userRepo.findOne({ where: { email } });
+    const [existing] = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+
     if (existing) {
       throw new ConflictException('Email is already registered');
     }
 
     const passwordHash = await this.hashPassword(dto.password);
-    const user = this.userRepo.create({
-      email,
-      name,
-      passwordHash,
-    });
-    const saved = await this.userRepo.save(user);
-
-    const safeUser: SafeUser = {
-      id: saved.id,
-      email: saved.email,
-      name: saved.name,
-      createdAt: saved.createdAt,
-    };
+    const [saved] = await this.db
+      .insert(users)
+      .values({ email, name, passwordHash })
+      .returning({
+        id: users.id,
+        email: users.email,
+        name: users.name,
+        createdAt: users.createdAt,
+      });
 
     return {
       accessToken: this.signToken({
@@ -72,18 +73,24 @@ export class AuthService {
         email: saved.email,
         name: saved.name,
       }),
-      user: safeUser,
+      user: saved,
     };
   }
 
   async login(dto: LoginDto): Promise<AuthResponse> {
     const email = dto.email.trim().toLowerCase();
 
-    const user = await this.userRepo
-      .createQueryBuilder('user')
-      .addSelect('user.passwordHash')
-      .where('user.email = :email', { email })
-      .getOne();
+    const [user] = await this.db
+      .select({
+        id: users.id,
+        email: users.email,
+        name: users.name,
+        passwordHash: users.passwordHash,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
 
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
@@ -94,32 +101,40 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
+    const safeUser: SafeUser = {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      createdAt: user.createdAt,
+    };
+
     return {
       accessToken: this.signToken({
         sub: user.id,
         email: user.email,
         name: user.name,
       }),
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        createdAt: user.createdAt,
-      },
+      user: safeUser,
     };
   }
 
   async me(userId: string): Promise<SafeUser> {
-    const user = await this.userRepo.findOne({ where: { id: userId } });
+    const [user] = await this.db
+      .select({
+        id: users.id,
+        email: users.email,
+        name: users.name,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
     if (!user) {
       throw new UnauthorizedException('User not found');
     }
-    return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      createdAt: user.createdAt,
-    };
+
+    return user;
   }
 
   verifyToken(token: string): AuthUser {

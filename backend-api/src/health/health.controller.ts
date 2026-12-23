@@ -1,16 +1,17 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Inject } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { DataSource } from 'typeorm';
+import { sql } from 'drizzle-orm';
+import { DRIZZLE, type DrizzleDB } from '../database/database.module.js';
 
 @ApiTags('health')
 @Controller('health')
 export class HealthController {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
 
   @Get()
   @ApiOperation({ summary: 'Check API and database health' })
   async check() {
-    await this.dataSource.query('SELECT 1');
+    await this.db.execute(sql`SELECT 1`);
     return {
       status: 'ok',
       db: 'connected',

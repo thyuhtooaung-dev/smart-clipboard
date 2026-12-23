@@ -18,7 +18,7 @@ export const envSchema = z
     DB_NAME: z.string().min(1).optional(),
     CORS_ORIGIN: z.string().default('http://localhost:3000'),
     APP_API_KEY: z.string().optional(),
-    JWT_SECRET: z.string().min(16).default('dev-only-jwt-secret-change-me'),
+    JWT_SECRET: z.string().min(16).optional(),
     JWT_EXPIRES_IN_SECONDS: z.coerce.number().default(60 * 60 * 24 * 7),
     AI_PROVIDER: z.enum(['ollama', 'gemini']).default('ollama'),
     OLLAMA_BASE_URL: z.url().default('http://localhost:11434'),
@@ -42,7 +42,17 @@ export const envSchema = z
     {
       message: 'GEMINI_API_KEY is required when AI_PROVIDER=gemini',
     },
-  );
+  )
+  .refine(
+    (data) => data.NODE_ENV !== 'production' || Boolean(data.JWT_SECRET),
+    {
+      message: 'JWT_SECRET (min 16 chars) is required when NODE_ENV=production',
+    },
+  )
+  .transform((data) => ({
+    ...data,
+    JWT_SECRET: data.JWT_SECRET ?? 'dev-only-jwt-secret-change-me',
+  }));
 
 export type EnvConfig = z.infer<typeof envSchema>;
 

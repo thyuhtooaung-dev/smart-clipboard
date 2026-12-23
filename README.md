@@ -13,6 +13,6 @@ A terminal-inspired CLI command and snippet manager that automatically organizes
 ## Tech Stack
 
 - **Frontend:** Next.js 16, React 19, Tailwind CSS v4, shadcn/ui, SWR, Shiki, cmdk
-- **Backend:** NestJS 12, TypeORM, PostgreSQL 16 + `pgvector`, Zod
+- **Backend:** NestJS 12, Drizzle ORM, PostgreSQL 16 + `pgvector`, Zod
 - **AI:** Ollama (`qwen3.5:4b` + `nomic-embed-text`) locally · Gemini API (`gemini-3.5-flash-lite` + `gemini-embedding-001`) in production
 - **Tooling:** Biome, Vitest, GitHub Actions CI/CD
